@@ -21,7 +21,7 @@ textarea,.wide{width:100%}textarea{min-height:80px}
 .box{background:var(--card);border-radius:18px;padding:14px;margin:12px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .slot{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--petal)}
-.slot span{width:96px;color:var(--soft);flex:none}.slot b{flex:1}
+.slot span{width:140px;color:var(--soft);flex:none}.slot b{flex:1}
 .tick{width:36px;height:36px;border-radius:50%;padding:0;flex:none}
 .done b{text-decoration:line-through;color:var(--soft)}
 .bar{height:10px;background:var(--petal);border-radius:9px;overflow:hidden;flex:1;min-width:80px}
@@ -57,7 +57,9 @@ dialog{background:var(--card);color:var(--ink);border:2px solid var(--rose);bord
 <script>
 const KEY='roseJournal',START='2026-12-14',END='2027-12-17';
 const SLOTS=[['refresh','05:00','06:00','Refresh'],['s1','06:00','08:00','Session 1'],['bf','08:00','09:00','Breakfast'],['s2','09:00','11:00','Session 2'],['s3','11:00','13:00','Session 3'],['lunch','13:00','14:00','Lunch'],['s4','14:00','15:00','Session 4'],['eng','15:00','16:00','English (STAR format)'],['s5','16:00','18:00','Session 5'],['dev','18:00','19:00','Spring Boot / React / Microservices'],['vid','19:00','20:00','AI videos'],['din','20:00','21:00','Dinner'],['aws','21:00','22:00','AWS'],['lc','22:00','23:00','LeetCode PYQs']];
+const GROUPS={s1:'Learning',s2:'Learning',s3:'Learning',s4:'Learning',s5:'Learning',bf:'Eating',lunch:'Eating',din:'Eating'};
 const $=s=>document.querySelector(s);
+const t12=t=>{const h=+t.slice(0,2);return (h%12||12)+':'+t.slice(3,5)+' '+(h<12?'AM':'PM')};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const at=s=>new Date(s+'T12:00');
@@ -101,7 +103,6 @@ const heat=()=>{let h='<div class="heat">';for(let i=0;i<at(START).getDay();i++)
  for(let d=START;d<=END;d=shift(d,1)){const p=pct(d);h+=`<button data-go="${d}" title="${d}: ${p}%" aria-label="${d}: ${p}%" style="${p?`background:color-mix(in srgb,var(--rose) ${25+p*.75}%,var(--petal))`:''}${d===today()?';outline:2px solid var(--ink)':''}"></button>`}return h+'</div>'};
 const picker=()=>`<div class="row"><button data-step="-1">Previous</button><input type="date" id="date" min="${START}" max="${END}" value="${date}"><button data-step="1">Next</button></div>`;
 const field=(k,label,type='text')=>type==='area'?`<label>${label}<textarea data-f="${k}">${esc(day(date)[k])}</textarea></label>`:type==='check'?`<label class="chk"><input type="checkbox" data-f="${k}" ${day(date)[k]?'checked':''}> ${label}</label>`:`<label>${label}<input class="wide" type="${type}" data-f="${k}" value="${esc(day(date)[k])}"></label>`;
-
 const card=(t,body,c='')=>`<section class="pc ${c}"><h3>${t}</h3>${body}</section>`;
 const line=(k,label)=>`<input class="ln" data-f="${k}" aria-label="${label}" value="${esc(day(date)[k])}">`;
 const pick=(k,v,text,on,label,d=date,cls='o')=>`<button class="${cls} ${on?'on':''}" data-set="${k}" data-v="${v}" data-d="${d}" aria-label="${label}" aria-pressed="${!!on}">${text}</button>`;
@@ -131,7 +132,9 @@ const avg=k=>{const v=ds.map(d=>+day(d)[k]).filter(n=>n>0);return v.length?(v.re
 const ticked=ds.filter(d=>pct(d)),logged=count(e=>Object.keys(e).some(k=>!['done','over'].includes(k)&&e[k]));
 const stat=(v,l)=>`<div><b>${v}</b>${l}</div>`;
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
-const parts=slotsFor(date).map((x,i)=>({n:x.n,h:Math.max(0,mins(x.e)-mins(x.s))/60,c:`hsl(${(i*47+320)%360} 62% 60%)`}));
+const merged={};
+slotsFor(date).forEach(x=>{const n=GROUPS[x.id]||x.n;merged[n]=(merged[n]||0)+Math.max(0,mins(x.e)-mins(x.s))/60});
+const parts=Object.keys(merged).map((n,i)=>({n,h:merged[n],c:`hsl(${(i*47+320)%360} 62% 60%)`}));
 parts.push({n:'Sleep and free time',h:Math.max(0,24-parts.reduce((t,p)=>t+p.h,0)),c:'var(--petal)'});
 let from=0;const total=parts.reduce((t,p)=>t+p.h,0),pie=parts.map(p=>{const a=from;from+=100*p.h/total;return`${p.c} ${a}% ${from}%`}).join();
 const last=ds.filter(d=>+day(d).sleep).concat(today()).sort().pop();
@@ -140,7 +143,7 @@ const tally=(names,key)=>names.map((n,i)=>{const c=count(e=>e[key+i]);return met
 const todos=ds.reduce((t,d)=>t+nums(10).filter(i=>day(d)['td'+i]).length,0);
 const recent=ds.filter(d=>['win','thanks','next','text','eng'].some(k=>day(d)[k])).reverse().slice(0,7).map(d=>`<div class="slot" style="display:block"><b>${d}</b>${[['win','Win'],['thanks','Grateful'],['next','Tomorrow'],['eng','English'],['text','Brain dump']].map(([k,l])=>day(d)[k]?`<div>${l}: ${esc(day(d)[k])}</div>`:'').join('')}</div>`).join('');
 return`<div class="box stats">${stat(streaks().cur,'current streak')}${stat(logged,'days journaled')}${stat(avg('sleep'),'average sleep, hours')}${stat(avg('water'),'average glasses of water')}${stat(avg('energy'),'average energy, of 8')}${stat(ds.reduce((t,d)=>t+(+day(d).lc||0),0),'LeetCode solved')}${stat(count(e=>e.eng||e.st),'English practice days')}${stat(count(e=>e.video),'videos posted')}${stat(todos,'to-dos done')}</div>
-${box('Daily time breakdown',`<p>Planned hours for ${date}</p><div style="width:220px;height:220px;border-radius:50%;margin:auto;background:conic-gradient(${pie});-webkit-mask:radial-gradient(circle,transparent 55%,#000 56%);mask:radial-gradient(circle,transparent 55%,#000 56%)"></div>${parts.map(p=>meter(`<span style="color:${p.c}">●</span> ${esc(p.n)}`,p.h,8,+p.h.toFixed(1)+'h')).join('')}`)}
+${box('Daily time breakdown',`<p>Planned hours for ${date}</p><div style="width:220px;height:220px;border-radius:50%;margin:auto;background:conic-gradient(${pie});-webkit-mask:radial-gradient(circle,transparent 55%,#000 56%);mask:radial-gradient(circle,transparent 55%,#000 56%)"></div>${parts.map(p=>meter(`<span style="color:${p.c}">●</span> ${esc(p.n)}`,p.h,10,+p.h.toFixed(1)+'h')).join('')}`)}
 ${box('Your year',heat())}${box('Sessions completed',SLOTS.map(([id,,,n])=>meter(n,ticked.filter(d=>day(d).done[id]).length,ticked.length,(ticked.length?Math.round(100*ticked.filter(d=>day(d).done[id]).length/ticked.length):0)+'%')).join(''))}
 ${box('14 days of sleep',nights)}${box('Habits',tally(HABITS,'nh'))}
 ${box('Self-care',tally(['Hydrate','Move my body','Skin care','Quiet time','Phone off','Read or learn','Early sleep'],'c'))}
@@ -149,7 +152,7 @@ ${box('Monthly reviews',reviews())}
 ${box('Recent journal entries',recent||'<p>Nothing written yet.</p>')}`}
 
 const PAGES={
-Timetable:()=>`${picker()}<div class="box"><div class="row"><h2>${at(date).toDateString()}</h2><div class="bar"><i style="width:${pct(date)}%"></i></div><b>${pct(date)}%</b></div>${slotsFor(date).map(x=>{const on=(day(date).done||{})[x.id];return`<div class="slot ${on?'done':''}"><span>${x.s}–${x.e}</span><b>${esc(x.n)}</b><button class="tick ${on?'on':''}" data-tick="${x.id}" aria-pressed="${!!on}" aria-label="Done: ${esc(x.n)}">✓</button></div>`}).join('')}</div>`,
+Timetable:()=>`${picker()}<div class="box"><div class="row"><h2>${at(date).toDateString()}</h2><div class="bar"><i style="width:${pct(date)}%"></i></div><b>${pct(date)}%</b></div>${slotsFor(date).map(x=>{const on=(day(date).done||{})[x.id];return`<div class="slot ${on?'done':''}"><span>${t12(x.s)} – ${t12(x.e)}</span><b>${esc(x.n)}</b><button class="tick ${on?'on':''}" data-tick="${x.id}" aria-pressed="${!!on}" aria-label="Done: ${esc(x.n)}">✓</button></div>`}).join('')}</div>`,
 
 Editor:()=>`<div class="box"><h2>Batch edit sessions</h2><p>Pick a date range, then the sessions to change. Ticks and journal entries stay.</p>
 <div class="row"><label>Start date<input type="date" id="from" min="${START}" max="${END}" value="${date}"></label><label>End date<input type="date" id="to" min="${START}" max="${END}" value="${shift(date,6)>END?END:shift(date,6)}"></label></div>
