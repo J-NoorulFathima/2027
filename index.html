@@ -46,7 +46,7 @@ dialog{background:var(--card);color:var(--ink);border:2px solid var(--rose);bord
 .batt{display:flex;gap:3px;border:2px solid var(--mar);border-radius:8px;padding:3px}
 .cell{flex:1;height:26px;padding:0;border-radius:3px}.cell.on{background:var(--mar)}
 .dark{background:var(--mar);color:#fff}.dark textarea{min-height:150px;background:none;color:#fff;border:1px dashed #fff}
-.habit{display:grid;grid-template-columns:1fr repeat(7,32px);gap:3px;align-items:center;text-align:center}.habit span{text-align:left}
+.habit{display:grid;grid-template-columns:1fr repeat(7,32px);gap:3px;align-items:center;text-align:center}.habit span{text-align:left}.habit .o{margin:0}
 </style>
 </head>
 <body>
@@ -55,7 +55,7 @@ dialog{background:var(--card);color:var(--ink);border:2px solid var(--rose);bord
 <main id="app"></main>
 <dialog id="dlg"><p id="msg"></p><input id="word" class="wide" autocomplete="off"><div class="row" style="margin-top:10px"><button id="no">Cancel</button><button id="yes" class="primary">Yes, continue</button></div></dialog>
 <script>
-const KEY='roseJournal',START='2026-12-18',END='2027-12-17';
+const KEY='roseJournal',START='2026-12-14',END='2027-12-17';
 const SLOTS=[['refresh','05:00','06:00','Refresh'],['s1','06:00','08:00','Session 1'],['bf','08:00','09:00','Breakfast'],['s2','09:00','11:00','Session 2'],['s3','11:00','13:00','Session 3'],['lunch','13:00','14:00','Lunch'],['s4','14:00','15:00','Session 4'],['eng','15:00','16:00','English (STAR format)'],['s5','16:00','18:00','Session 5'],['dev','18:00','19:00','Spring Boot / React / Microservices'],['vid','19:00','20:00','AI videos'],['din','20:00','21:00','Dinner'],['aws','21:00','22:00','AWS'],['lc','22:00','23:00','LeetCode PYQs']];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -112,11 +112,41 @@ return`${picker()}<div class="plan"><h2 class="title">Today, in bloom 🌷</h2><
 <div>${card('Top 3 priorities',nums(3).map(i=>`<div class="row hr"><small>${i}</small>${line('p'+i,'Priority '+i)}</div>`).join(''))}${card('To do',nums(10).map(i=>`<div class="row hr"><input type="checkbox" data-f="td${i}" aria-label="Task ${i} done" ${x['td'+i]?'checked':''}>${line('t'+i,'Task '+i)}</div>`).join(''))}</div>
 <div>${card('Schedule',hours)}</div>
 <div>${card('Mood',['😄','🙂','😐','🙁','😣'].map(m=>pick('mood',m,m,x.mood===m,'Mood '+m)).join(''))}${card('Energy level',`<div class="batt">${nums(8).map(i=>pick('energy',i,'',i<=x.energy,'Energy '+i+' of 8',date,'cell')).join('')}</div>`)}${card('Brain dump',`<textarea data-f="text" aria-label="Brain dump">${esc(x.text)}</textarea>`,'dark')}${card('Self-care',['Hydrate','Move my body','Skin care','Quiet time','Phone off','Read or learn','Early sleep'].map((n,i)=>`<div class="row hr"><span style="flex:1">${n}</span>${pick('c'+i,1,'✓',x['c'+i],n)}</div>`).join(''))}</div></div>
-${card('Habit tracker',`<div class="habit"><span></span>${[...'MTWTFSS'].map(d=>`<small>${d}</small>`).join('')}${['Workout','Drink water','Read','No sugar','Meditate','8h sleep'].map((n,i)=>`<span>${n}</span>`+week.map(d=>d<START||d>END?'<span></span>':pick('hb'+i,1,'',day(d)['hb'+i],n+' on '+d,d)).join('')).join('')}</div>`)}
+${card('Habit tracker',`<div class="habit"><span></span>${week.map((d,i)=>`<small>${'MTWTFSS'[i]}<br>${+d.slice(8)}</small>`).join('')}${HABITS.map((n,i)=>`<span>${n}</span>`+week.map(d=>d<START||d>END?'<span></span>':pick('nh'+i,1,'',day(d)['nh'+i],n+' on '+d,d)).join('')).join('')}</div>`)}
 <div class="cols">${card('Water, goal 8 glasses',nums(10).map(i=>pick('water',i,'🥛',i<=x.water,i+' glasses',date,'o glass')).join(''))}${card('Meals',['Breakfast','Lunch','Dinner','Snacks'].map((n,i)=>`<div class="row hr"><small>${n}</small>${line('m'+i,n)}</div>`).join(''))}${card('A note to me',line('motto','A note to me'))}</div>
 <div class="cols">${card('I am grateful for',field('thanks','','area'))}${card("Today's win",field('win','','area'))}${card('Tomorrow I will',field('next','','area'))}</div>
 ${card('My study log',`<div class="cols"><div>${field('sleep','Hours slept','number')}${field('lc','LeetCode problems solved','number')}${field('lcn','Which problems?')}</div><div>${field('video','I posted an AI video','check')}${field('link','Video link')}${field('eng','What improved in my speaking?','area')}</div><div>${field('st','Situation','area')}${field('ta','Task','area')}${field('ac','Action','area')}${field('re','Result','area')}</div></div>`)}
-<small>Saves as you type.</small></div>`}
+${review()}<button class="primary wide" id="savej">💾 Save journal</button><p role="status" id="status" style="text-align:center"></p></div>`}
+
+const HABITS=['Drink water','Learn new concept','Done LeetCode','6h sleep','Dua for hair, skin, job, memory','Done Aptitude','Skin care','Posted on LinkedIn','AI video done'];
+const REVIEW=['My biggest achievements','My biggest failures','My happiest memories','Hardest days I survived','People who changed my life','Things I learned','Things I lost','Things I gained','How I changed as a person','My biggest unexpected surprise',"5 things I'm proud of",'What I wish I had done differently','What I want to carry into the next month'];
+const monthName=m=>at(m+'-01').toLocaleDateString('en',{month:'long',year:'numeric'});
+function review(){const m=date.slice(0,7),v=(db.months||{})[m]||{},due=shift(date,3).slice(0,7)!==m;
+ return card('Month-end review: '+monthName(m),(due?'<p>🌸 The month is ending. Time to fill this in.</p>':'')+REVIEW.map((q,i)=>`<label>${q}<textarea data-mf="r${i}" ${i===10?'placeholder="1.&#10;2.&#10;3.&#10;4.&#10;5."':''}>${esc(v['r'+i])}</textarea></label>`).join(''))}
+const reviews=()=>Object.keys(db.months||{}).sort().reverse().map(m=>`<details><summary>${monthName(m)}</summary>${REVIEW.map((q,i)=>db.months[m]['r'+i]?`<p><b>${q}</b><br>${esc(db.months[m]['r'+i])}</p>`:'').join('')}</details>`).join('')||'<p>No reviews yet.</p>';
+const meter=(label,n,max,text=n)=>`<div class="row hr"><span style="width:150px">${label}</span><div class="bar"><i style="width:${max?Math.min(100,100*n/max):0}%"></i></div><span>${text}</span></div>`;
+const box=(t,body)=>`<div class="box"><h2>${t}</h2>${body}</div>`;
+function analytics(){const ds=Object.keys(db.days).filter(d=>d>=START&&d<=END).sort(),count=f=>ds.filter(d=>f(day(d))).length;
+const avg=k=>{const v=ds.map(d=>+day(d)[k]).filter(n=>n>0);return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):'–'};
+const ticked=ds.filter(d=>pct(d)),logged=count(e=>Object.keys(e).some(k=>!['done','over'].includes(k)&&e[k]));
+const stat=(v,l)=>`<div><b>${v}</b>${l}</div>`;
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
+const parts=slotsFor(date).map((x,i)=>({n:x.n,h:Math.max(0,mins(x.e)-mins(x.s))/60,c:`hsl(${(i*47+320)%360} 62% 60%)`}));
+parts.push({n:'Sleep and free time',h:Math.max(0,24-parts.reduce((t,p)=>t+p.h,0)),c:'var(--petal)'});
+let from=0;const total=parts.reduce((t,p)=>t+p.h,0),pie=parts.map(p=>{const a=from;from+=100*p.h/total;return`${p.c} ${a}% ${from}%`}).join();
+const last=ds.filter(d=>+day(d).sleep).concat(today()).sort().pop();
+const nights=Array.from({length:14},(_,i)=>shift(last,i-13)).map(d=>meter(d.slice(5),+day(d).sleep||0,10,day(d).sleep?esc(day(d).sleep)+'h':'–')).join('');
+const tally=(names,key)=>names.map((n,i)=>{const c=count(e=>e[key+i]);return meter(n,c,logged,c+' days')}).join('');
+const todos=ds.reduce((t,d)=>t+nums(10).filter(i=>day(d)['td'+i]).length,0);
+const recent=ds.filter(d=>['win','thanks','next','text','eng'].some(k=>day(d)[k])).reverse().slice(0,7).map(d=>`<div class="slot" style="display:block"><b>${d}</b>${[['win','Win'],['thanks','Grateful'],['next','Tomorrow'],['eng','English'],['text','Brain dump']].map(([k,l])=>day(d)[k]?`<div>${l}: ${esc(day(d)[k])}</div>`:'').join('')}</div>`).join('');
+return`<div class="box stats">${stat(streaks().cur,'current streak')}${stat(logged,'days journaled')}${stat(avg('sleep'),'average sleep, hours')}${stat(avg('water'),'average glasses of water')}${stat(avg('energy'),'average energy, of 8')}${stat(ds.reduce((t,d)=>t+(+day(d).lc||0),0),'LeetCode solved')}${stat(count(e=>e.eng||e.st),'English practice days')}${stat(count(e=>e.video),'videos posted')}${stat(todos,'to-dos done')}</div>
+${box('Daily time breakdown',`<p>Planned hours for ${date}</p><div style="width:220px;height:220px;border-radius:50%;margin:auto;background:conic-gradient(${pie});-webkit-mask:radial-gradient(circle,transparent 55%,#000 56%);mask:radial-gradient(circle,transparent 55%,#000 56%)"></div>${parts.map(p=>meter(`<span style="color:${p.c}">●</span> ${esc(p.n)}`,p.h,8,+p.h.toFixed(1)+'h')).join('')}`)}
+${box('Your year',heat())}${box('Sessions completed',SLOTS.map(([id,,,n])=>meter(n,ticked.filter(d=>day(d).done[id]).length,ticked.length,(ticked.length?Math.round(100*ticked.filter(d=>day(d).done[id]).length/ticked.length):0)+'%')).join(''))}
+${box('14 days of sleep',nights)}${box('Habits',tally(HABITS,'nh'))}
+${box('Self-care',tally(['Hydrate','Move my body','Skin care','Quiet time','Phone off','Read or learn','Early sleep'],'c'))}
+${box('Mood',['😄','🙂','😐','🙁','😣'].map(m=>{const c=count(e=>e.mood===m);return meter(m,c,logged,c+' days')}).join(''))}
+${box('Monthly reviews',reviews())}
+${box('Recent journal entries',recent||'<p>Nothing written yet.</p>')}`}
 
 const PAGES={
 Timetable:()=>`${picker()}<div class="box"><div class="row"><h2>${at(date).toDateString()}</h2><div class="bar"><i style="width:${pct(date)}%"></i></div><b>${pct(date)}%</b></div>${slotsFor(date).map(x=>{const on=(day(date).done||{})[x.id];return`<div class="slot ${on?'done':''}"><span>${x.s}–${x.e}</span><b>${esc(x.n)}</b><button class="tick ${on?'on':''}" data-tick="${x.id}" aria-pressed="${!!on}" aria-label="Done: ${esc(x.n)}">✓</button></div>`}).join('')}</div>`,
@@ -128,10 +158,7 @@ ${slotsFor(date).map(x=>`<div class="row slot" data-row="${x.id}"><input type="c
 
 Journal:()=>planner(),
 
-Analytics:()=>{const ds=Object.keys(db.days).filter(d=>d>=START&&d<=END),sum=k=>ds.reduce((t,d)=>t+(+day(d)[k]||0),0),sl=ds.filter(d=>+day(d).sleep),ticked=ds.filter(d=>pct(d));
-return`<div class="box stats"><div><b>${streaks().cur}</b>current streak</div><div><b>${sl.length?(sum('sleep')/sl.length).toFixed(1):'–'}</b>average sleep, hours</div><div><b>${sum('lc')}</b>LeetCode solved</div><div><b>${ds.filter(d=>day(d).eng||day(d).st).length}</b>English practice days</div><div><b>${ds.filter(d=>day(d).video).length}</b>videos posted</div></div>
-<div class="box"><h2>Your year</h2>${heat()}</div><div class="box"><h2>Sessions completed</h2><small>Across ${ticked.length} days with at least one tick.</small>${SLOTS.map(([id,,,n])=>{const p=ticked.length?Math.round(100*ticked.filter(d=>day(d).done[id]).length/ticked.length):0;return`<div class="row"><span style="width:170px">${n}</span><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}).join('')}</div>
-<div class="box"><h2>Last 14 days of sleep</h2>${Array.from({length:14},(_,i)=>shift(today(),i-13)).map(d=>`<div class="row"><span style="width:90px">${d.slice(5)}</span><div class="bar"><i style="width:${Math.min(100,(+day(d).sleep||0)*10)}%"></i></div>${esc(day(d).sleep||'–')}</div>`).join('')}</div>`},
+Analytics:()=>analytics(),
 
 Streak:()=>{const s=streaks();return`<div class="box stats"><div><b>🔥 ${s.cur}</b>current streak, days</div><div><b>${s.best}</b>best streak, days</div></div><div class="box"><p>A day counts when you tick at least half the sessions. Tap a square to open that day.</p>${heat()}</div>`},
 
@@ -189,11 +216,13 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
  else if(t.id==='wipe')wipe();
  else if(t.id==='copy'){const g=read('rj_gid');if(g)navigator.clipboard.writeText(g).then(()=>say('Gist ID copied.'),()=>say('Press and hold the Gist ID box to copy.'))}
  else if(t.id==='export')download();
+ else if(t.id==='savej'){save();clearTimeout(timer);if(locked||read(KEY)!==JSON.stringify(db))return say('Not saved. This browser is blocking storage, so download a backup.');say('Saved on this device ✓');if(read('rj_tok')){await autoPush();say('Saved on this device ✓ '+note)}}
  else if(t.id==='reset'){if(await ask('Reset everything? Type RESET to confirm.','RESET')){download();snapshot();write('rj_auto','0');db={days:{},notes:[]};save();render()}}
  else if(t.id==='undo'){const u=read(KEY+'_undo');if(!u)return alert('There is nothing to undo.');if(await ask('Go back to how things were before the last reset, restore or batch edit? Anything added since will be replaced.')){const now=JSON.stringify(db);write('rj_auto','0');db=JSON.parse(u);save();write(KEY+'_undo',now);render()}}
 });
 document.addEventListener('input',e=>{const t=e.target,q=t.dataset;
  if(q.f){edit(date)[q.f]=t.type==='checkbox'?t.checked:t.value;save()}
+ else if(q.mf){const m=date.slice(0,7);db.months=db.months||{};(db.months[m]=db.months[m]||{})[q.mf]=t.value;save()}
  else if(q.n){db.notes[q.n][q.k]=t.value;save()}});
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='tok')write('rj_tok',t.value.trim());
