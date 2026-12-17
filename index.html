@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Rose Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fdeef2;--card:#fff8fa;--ink:#4a1f33;--soft:#8c5a6e;--rose:#c2416f;--petal:#f6cbd8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#2a1520;--card:#3a1f2c;--ink:#fde8ee;--soft:#d3a6b6;--rose:#f27aa4;--petal:#66334a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Nunito,sans-serif}
+main,header,nav{max-width:860px;margin:auto;padding:12px}
+h1,h2,h3{font-family:Fraunces,serif;margin:8px 0}
+nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:2}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--petal);border-radius:10px;padding:8px 12px}
+button{cursor:pointer;white-space:nowrap}
+button.on,.primary{background:var(--rose);border-color:var(--rose);color:var(--bg);font-weight:700}
+:focus-visible{outline:3px solid var(--rose)}
+textarea,.wide{width:100%}textarea{min-height:80px}
+.box{background:var(--card);border-radius:18px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.slot{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--petal)}
+.slot span{width:96px;color:var(--soft);flex:none}.slot b{flex:1}
+.tick{width:36px;height:36px;border-radius:50%;padding:0;flex:none}
+.done b{text-decoration:line-through;color:var(--soft)}
+.bar{height:10px;background:var(--petal);border-radius:9px;overflow:hidden;flex:1;min-width:80px}
+.bar i{display:block;height:100%;background:var(--rose)}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,13px);grid-auto-columns:13px;gap:3px;overflow-x:auto;padding:6px 0}
+.heat button{padding:0;border:0;border-radius:3px;background:var(--petal)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.stats b{display:block;font:600 28px Fraunces,serif;color:var(--rose)}
+label{display:block;margin:8px 0;color:var(--soft)}label input,label textarea{display:block;color:var(--ink)}
+label.chk input{display:inline}
+dialog{background:var(--card);color:var(--ink);border:2px solid var(--rose);border-radius:18px;max-width:340px}
+.plan{--mar:#6e1630}
+@media(prefers-color-scheme:dark){.plan{--mar:#a83a5c}}
+.title{font-size:34px;text-align:center;margin-bottom:0}.sub{text-align:center;margin-top:0;color:var(--soft)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:start}
+.pc{background:var(--card);border:1px solid var(--petal);border-radius:14px;padding:10px;margin-bottom:10px;min-width:0}
+.pc h3{background:var(--mar);color:#fff;border-radius:20px 6px 18px 8px;text-align:center;font-size:15px;padding:4px;margin:0 0 8px}
+.ln{flex:1;min-width:0;width:100%;border:0;border-bottom:1px dotted var(--soft);border-radius:0;background:none;padding:2px}
+.hr{flex-wrap:nowrap;margin:5px 0}.hr small{min-width:38px}
+.o{width:30px;height:30px;padding:0;border-radius:50%;margin:2px}
+.o.on{background:var(--mar);color:#fff}.glass{opacity:.3;border:0}.glass.on{opacity:1;background:var(--petal)}
+.batt{display:flex;gap:3px;border:2px solid var(--mar);border-radius:8px;padding:3px}
+.cell{flex:1;height:26px;padding:0;border-radius:3px}.cell.on{background:var(--mar)}
+.dark{background:var(--mar);color:#fff}.dark textarea{min-height:150px;background:none;color:#fff;border:1px dashed #fff}
+.habit{display:grid;grid-template-columns:1fr repeat(7,32px);gap:3px;align-items:center;text-align:center}.habit span{text-align:left}
+</style>
+</head>
+<body>
+<header><h1>My Rose Journal 🌸</h1><div id="warn" role="alert"></div></header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<dialog id="dlg"><p id="msg"></p><input id="word" class="wide" autocomplete="off"><div class="row" style="margin-top:10px"><button id="no">Cancel</button><button id="yes" class="primary">Yes, continue</button></div></dialog>
+<script>
+const KEY='roseJournal',START='2026-12-18',END='2027-12-17';
+const SLOTS=[['refresh','05:00','06:00','Refresh'],['s1','06:00','08:00','Session 1'],['bf','08:00','09:00','Breakfast'],['s2','09:00','11:00','Session 2'],['s3','11:00','13:00','Session 3'],['lunch','13:00','14:00','Lunch'],['s4','14:00','15:00','Session 4'],['eng','15:00','16:00','English (STAR format)'],['s5','16:00','18:00','Session 5'],['dev','18:00','19:00','Spring Boot / React / Microservices'],['vid','19:00','20:00','AI videos'],['din','20:00','21:00','Dinner'],['aws','21:00','22:00','AWS'],['lc','22:00','23:00','LeetCode PYQs']];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const at=s=>new Date(s+'T12:00');
+const shift=(s,n)=>{const d=at(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());
+const clamp=s=>s<START?START:s>END?END:s;
+let db={days:{},notes:[]},locked=false,page='Timetable',date=clamp(today());
+
+function read(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function write(k,v){if(locked)return;try{localStorage.setItem(k,v)}catch(e){$('#warn').textContent='⚠️ This browser is not saving. Export a backup now.'}}
+function load(){const raw=read(KEY);if(!raw)return;try{const d=JSON.parse(raw);if(!d.days||!d.notes)throw 0;db=d}catch(e){locked=true;$('#warn').textContent='⚠️ Saved data looks damaged. Saving is paused so nothing gets overwritten.'}}
+const save=()=>{write(KEY,JSON.stringify(db));queueSync()};
+let timer,busy=false,note='';
+const autoOn=()=>read('rj_auto')==='1';
+function queueSync(){clearTimeout(timer);if(autoOn()&&read('rj_tok')&&!locked)timer=setTimeout(autoPush,2000)}
+function say(t){note=t;const e=$('#status');if(e)e.textContent=t}
+const lastText=()=>read('rj_last')?'Last synced: '+new Date(read('rj_last')).toLocaleString():'Not synced yet';
+async function api(method,id,data){const r=await fetch('https://api.github.com/gists'+(id?'/'+encodeURIComponent(id):''),{method,cache:'no-store',headers:{Authorization:'Bearer '+read('rj_tok'),Accept:'application/vnd.github+json'},body:data?JSON.stringify({description:'Rose Journal backup',...(id?{}:{public:false}),files:{'journal.json':{content:JSON.stringify(data)}}}):undefined});
+ if(!r.ok)throw Error('GitHub answered '+r.status+'. Check the token and Gist ID.');return r.json()}
+function synced(j){write('rj_gid',j.id);write('rj_seen',j.updated_at);write('rj_last',new Date().toISOString());const g=$('#gid');if(g){g.value=j.id;$('#copy').textContent=j.id;$('#last').textContent=lastText()}}
+async function autoPush(){if(busy)return queueSync();busy=true;
+ try{const id=read('rj_gid');if(id&&(await api('GET',id)).updated_at!==read('rj_seen'))say('Auto-sync is waiting: this gist has changes this browser has not seen. Choose Restore from Gist or Push Now.');
+  else{synced(await api(id?'PATCH':'POST',id,db));say('Synced automatically.')}}
+ catch(e){say('Sync failed: '+e.message)}busy=false}
+const snapshot=()=>write(KEY+'_undo',JSON.stringify(db));
+const day=d=>db.days[d]||{};
+const edit=d=>db.days[d]||(db.days[d]={});
+const slotsFor=d=>SLOTS.map(([id,s,e,n])=>({id,s,e,n,...(day(d).over||{})[id]})).sort((a,b)=>a.s.localeCompare(b.s));
+const pct=d=>Math.round(100*SLOTS.filter(x=>(day(d).done||{})[x[0]]).length/SLOTS.length);
+function streaks(){let best=0,run=0,cur=0;for(let d=START;d<=END;d=shift(d,1)){run=pct(d)>=50?run+1:0;best=Math.max(best,run)}
+ let d=clamp(today());if(pct(d)<50)d=shift(d,-1);while(d>=START&&pct(d)>=50){cur++;d=shift(d,-1)}return{cur,best}}
+
+function ask(text,word){return new Promise(res=>{const d=$('#dlg'),w=$('#word');$('#msg').textContent=text;w.hidden=!word;w.value='';
+ const end=v=>{d.close();res(v)};$('#no').onclick=()=>end(false);d.oncancel=()=>res(false);
+ $('#yes').onclick=()=>{if(!word||w.value===word)end(true);else w.placeholder='Type '+word+' exactly'};d.showModal()})}
+function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));a.download='rose-journal-'+today()+'.json';a.click()}
+async function replaceWith(d){if(!d||!d.days||!d.notes)return alert('That is not a journal backup.');
+ if(!await ask(`Replace what is here (${Object.keys(db.days).length} days, ${db.notes.length} notes) with the backup (${Object.keys(d.days).length} days, ${d.notes.length} notes)? You can undo this once.`))return;
+ snapshot();write('rj_auto','0');db=d;save();render();return true}
+const heat=()=>{let h='<div class="heat">';for(let i=0;i<at(START).getDay();i++)h+='<i></i>';
+ for(let d=START;d<=END;d=shift(d,1)){const p=pct(d);h+=`<button data-go="${d}" title="${d}: ${p}%" aria-label="${d}: ${p}%" style="${p?`background:color-mix(in srgb,var(--rose) ${25+p*.75}%,var(--petal))`:''}${d===today()?';outline:2px solid var(--ink)':''}"></button>`}return h+'</div>'};
+const picker=()=>`<div class="row"><button data-step="-1">Previous</button><input type="date" id="date" min="${START}" max="${END}" value="${date}"><button data-step="1">Next</button></div>`;
+const field=(k,label,type='text')=>type==='area'?`<label>${label}<textarea data-f="${k}">${esc(day(date)[k])}</textarea></label>`:type==='check'?`<label class="chk"><input type="checkbox" data-f="${k}" ${day(date)[k]?'checked':''}> ${label}</label>`:`<label>${label}<input class="wide" type="${type}" data-f="${k}" value="${esc(day(date)[k])}"></label>`;
+
+const card=(t,body,c='')=>`<section class="pc ${c}"><h3>${t}</h3>${body}</section>`;
+const line=(k,label)=>`<input class="ln" data-f="${k}" aria-label="${label}" value="${esc(day(date)[k])}">`;
+const pick=(k,v,text,on,label,d=date,cls='o')=>`<button class="${cls} ${on?'on':''}" data-set="${k}" data-v="${v}" data-d="${d}" aria-label="${label}" aria-pressed="${!!on}">${text}</button>`;
+const nums=n=>Array.from({length:n},(_,i)=>i+1);
+function planner(){const x=day(date),slots=slotsFor(date),mon=shift(date,-((at(date).getDay()+6)%7)),week=nums(7).map(i=>shift(mon,i-1));
+const hours=nums(18).map(i=>{const h=i+4,t=String(h).padStart(2,'0'),sl=slots.find(y=>y.s<=t+':59'&&y.e>t+':00');return`<div class="row hr"><small>${h%12||12} ${h<12?'AM':'PM'}</small><input class="ln" data-f="h${h}" placeholder="${esc(sl?sl.n:'')}" aria-label="Plan for ${h}:00" value="${esc(x['h'+h])}"></div>`}).join('');
+return`${picker()}<div class="plan"><h2 class="title">Today, in bloom 🌷</h2><p class="sub">${at(date).toDateString()}</p><div class="cols">
+<div>${card('Top 3 priorities',nums(3).map(i=>`<div class="row hr"><small>${i}</small>${line('p'+i,'Priority '+i)}</div>`).join(''))}${card('To do',nums(10).map(i=>`<div class="row hr"><input type="checkbox" data-f="td${i}" aria-label="Task ${i} done" ${x['td'+i]?'checked':''}>${line('t'+i,'Task '+i)}</div>`).join(''))}</div>
+<div>${card('Schedule',hours)}</div>
+<div>${card('Mood',['😄','🙂','😐','🙁','😣'].map(m=>pick('mood',m,m,x.mood===m,'Mood '+m)).join(''))}${card('Energy level',`<div class="batt">${nums(8).map(i=>pick('energy',i,'',i<=x.energy,'Energy '+i+' of 8',date,'cell')).join('')}</div>`)}${card('Brain dump',`<textarea data-f="text" aria-label="Brain dump">${esc(x.text)}</textarea>`,'dark')}${card('Self-care',['Hydrate','Move my body','Skin care','Quiet time','Phone off','Read or learn','Early sleep'].map((n,i)=>`<div class="row hr"><span style="flex:1">${n}</span>${pick('c'+i,1,'✓',x['c'+i],n)}</div>`).join(''))}</div></div>
+${card('Habit tracker',`<div class="habit"><span></span>${[...'MTWTFSS'].map(d=>`<small>${d}</small>`).join('')}${['Workout','Drink water','Read','No sugar','Meditate','8h sleep'].map((n,i)=>`<span>${n}</span>`+week.map(d=>d<START||d>END?'<span></span>':pick('hb'+i,1,'',day(d)['hb'+i],n+' on '+d,d)).join('')).join('')}</div>`)}
+<div class="cols">${card('Water, goal 8 glasses',nums(10).map(i=>pick('water',i,'🥛',i<=x.water,i+' glasses',date,'o glass')).join(''))}${card('Meals',['Breakfast','Lunch','Dinner','Snacks'].map((n,i)=>`<div class="row hr"><small>${n}</small>${line('m'+i,n)}</div>`).join(''))}${card('A note to me',line('motto','A note to me'))}</div>
+<div class="cols">${card('I am grateful for',field('thanks','','area'))}${card("Today's win",field('win','','area'))}${card('Tomorrow I will',field('next','','area'))}</div>
+${card('My study log',`<div class="cols"><div>${field('sleep','Hours slept','number')}${field('lc','LeetCode problems solved','number')}${field('lcn','Which problems?')}</div><div>${field('video','I posted an AI video','check')}${field('link','Video link')}${field('eng','What improved in my speaking?','area')}</div><div>${field('st','Situation','area')}${field('ta','Task','area')}${field('ac','Action','area')}${field('re','Result','area')}</div></div>`)}
+<small>Saves as you type.</small></div>`}
+
+const PAGES={
+Timetable:()=>`${picker()}<div class="box"><div class="row"><h2>${at(date).toDateString()}</h2><div class="bar"><i style="width:${pct(date)}%"></i></div><b>${pct(date)}%</b></div>${slotsFor(date).map(x=>{const on=(day(date).done||{})[x.id];return`<div class="slot ${on?'done':''}"><span>${x.s}–${x.e}</span><b>${esc(x.n)}</b><button class="tick ${on?'on':''}" data-tick="${x.id}" aria-pressed="${!!on}" aria-label="Done: ${esc(x.n)}">✓</button></div>`}).join('')}</div>`,
+
+Editor:()=>`<div class="box"><h2>Batch edit sessions</h2><p>Pick a date range, then the sessions to change. Ticks and journal entries stay.</p>
+<div class="row"><label>Start date<input type="date" id="from" min="${START}" max="${END}" value="${date}"></label><label>End date<input type="date" id="to" min="${START}" max="${END}" value="${shift(date,6)>END?END:shift(date,6)}"></label></div>
+${slotsFor(date).map(x=>`<div class="row slot" data-row="${x.id}"><input type="checkbox" aria-label="Change ${esc(x.n)}"><input type="time" value="${x.s}" aria-label="Start time"><input type="time" value="${x.e}" aria-label="End time"><input class="name" style="flex:1" value="${esc(x.n)}" aria-label="Name"></div>`).join('')}
+<div class="row"><button class="primary" id="apply">Apply to date range</button><button id="default">Restore default for range</button></div></div>`,
+
+Journal:()=>planner(),
+
+Analytics:()=>{const ds=Object.keys(db.days).filter(d=>d>=START&&d<=END),sum=k=>ds.reduce((t,d)=>t+(+day(d)[k]||0),0),sl=ds.filter(d=>+day(d).sleep),ticked=ds.filter(d=>pct(d));
+return`<div class="box stats"><div><b>${streaks().cur}</b>current streak</div><div><b>${sl.length?(sum('sleep')/sl.length).toFixed(1):'–'}</b>average sleep, hours</div><div><b>${sum('lc')}</b>LeetCode solved</div><div><b>${ds.filter(d=>day(d).eng||day(d).st).length}</b>English practice days</div><div><b>${ds.filter(d=>day(d).video).length}</b>videos posted</div></div>
+<div class="box"><h2>Your year</h2>${heat()}</div><div class="box"><h2>Sessions completed</h2><small>Across ${ticked.length} days with at least one tick.</small>${SLOTS.map(([id,,,n])=>{const p=ticked.length?Math.round(100*ticked.filter(d=>day(d).done[id]).length/ticked.length):0;return`<div class="row"><span style="width:170px">${n}</span><div class="bar"><i style="width:${p}%"></i></div>${p}%</div>`}).join('')}</div>
+<div class="box"><h2>Last 14 days of sleep</h2>${Array.from({length:14},(_,i)=>shift(today(),i-13)).map(d=>`<div class="row"><span style="width:90px">${d.slice(5)}</span><div class="bar"><i style="width:${Math.min(100,(+day(d).sleep||0)*10)}%"></i></div>${esc(day(d).sleep||'–')}</div>`).join('')}</div>`},
+
+Streak:()=>{const s=streaks();return`<div class="box stats"><div><b>🔥 ${s.cur}</b>current streak, days</div><div><b>${s.best}</b>best streak, days</div></div><div class="box"><p>A day counts when you tick at least half the sessions. Tap a square to open that day.</p>${heat()}</div>`},
+
+Notes:()=>`<div class="box"><input id="nt" class="wide" placeholder="Note title"><textarea id="nb" placeholder="Write your note"></textarea><button class="primary" id="add">Add note</button></div>
+${db.notes.map((n,i)=>n.del?'':`<div class="box"><input class="wide" data-n="${i}" data-k="t" value="${esc(n.t)}"><textarea data-n="${i}" data-k="b">${esc(n.b)}</textarea><button data-bin="${i}">Move to bin</button></div>`).join('')}
+<details class="box"><summary>Bin (${db.notes.filter(n=>n.del).length})</summary>${db.notes.map((n,i)=>n.del?`<div class="row slot"><b>${esc(n.t||'Untitled')}</b><button data-back="${i}">Restore</button></div>`:'').join('')}</details>`,
+
+Backup:()=>`<h2>GitHub Cloud Backup</h2><p>With auto-sync on, your changes are saved to your gist.</p>
+<div class="box"><label>Step 1: your GitHub token<input class="wide" type="password" id="tok" value="${esc(read('rj_tok'))}"></label>
+<label>Step 2: Gist ID (filled after the first push)<input class="wide" id="gid" value="${esc(read('rj_gid'))}"></label>
+<p>Step 3: auto-sync</p><label class="chk box row" style="border:1px solid var(--petal)"><span style="flex:1"><b>Enable Auto-Sync</b><br>Push to GitHub 2 seconds after every change</span><input type="checkbox" role="switch" id="auto" ${autoOn()?'checked':''}></label>
+<p>Manual controls</p><div class="stats"><button id="push">↑ Push Now</button><button id="pull">↓ Restore from Gist</button><button id="wipe">⚠ Reset + Wipe Backup</button></div>
+<p class="box" role="status"><span id="last">${lastText()}</span><br><span id="status">${esc(note)}</span></p>
+<p>Your Gist ID, tap to copy</p><button class="wide" id="copy">${esc(read('rj_gid'))||'No gist yet'}</button></div>
+<div class="box"><h3>How to set up</h3><ol><li>Go to github.com/settings/tokens, generate a new classic token and tick only the gist scope.</li><li>Paste it in Step 1.</li><li>Turn on Auto-Sync. A secret gist is created on your first change.</li><li>On another device, enter the token and Gist ID, then tap Restore from Gist.</li></ol><small>The local Reset page never touches your gist. A secret gist can be read by anyone who has its link.</small></div>
+<div class="box"><h3>File backup</h3><div class="row"><button id="export">Download backup</button><label>Restore from file<input type="file" id="file" accept=".json"></label></div></div>`,
+
+Reset:()=>`<div class="box"><h2>Reset</h2><p>This clears every tick, journal entry and note in this browser. A backup file downloads first, and your gist is not touched.</p><div class="row"><button class="primary" id="reset">Reset everything</button><button id="undo">Undo last reset or restore</button></div></div>`};
+
+async function gist(push){const tok=read('rj_tok'),id=read('rj_gid');
+ if(!tok||(!push&&!id))return say(push?'Add your token first.':'Add your token and Gist ID first.');
+ if(push&&id&&!await ask(`Overwrite the gist backup with ${Object.keys(db.days).length} days and ${db.notes.length} notes? Older versions stay in the gist's revision history.`))return;
+ const wasAuto=autoOn();clearTimeout(timer);say('Working…');
+ try{if(push){synced(await api(id?'PATCH':'POST',id,db));say('Backed up.')}
+  else{const j=await api('GET',id),f=j.files['journal.json'];if(!f)throw Error('This gist has no journal.json.');
+   if(await replaceWith(JSON.parse(f.truncated?await(await fetch(f.raw_url)).text():f.content))){synced(j);write('rj_auto',wasAuto?'1':'0');render();say('Restored from your gist.')}else say('Restore cancelled.')}
+ }catch(e){say('Failed: '+e.message)}}
+async function wipe(){const id=read('rj_gid');if(!read('rj_tok')||!id)return say('Add your token and Gist ID first.');
+ if(!await ask('This clears this browser AND empties the gist backup. A backup file downloads first. Type WIPE to confirm.','WIPE'))return;
+ clearTimeout(timer);download();const empty={days:{},notes:[]};
+ try{const j=await api('PATCH',id,empty);snapshot();write('rj_auto','0');db=empty;save();synced(j);render();say('Wiped. Auto-sync is off.')}catch(e){say('Nothing was cleared. '+e.message)}}
+
+async function batch(clear){const a=$('#from').value,b=$('#to').value;if(!a||!b||a>b||a<START||b>END)return alert('Choose a start and end date within your year, start first.');
+ const picks=[...document.querySelectorAll('[data-row]')].filter(r=>r.querySelector('[type=checkbox]').checked).map(r=>{const[,s,e,n]=r.querySelectorAll('input');return[r.dataset.row,{s:s.value,e:e.value,n:n.value}]});
+ if(!picks.length)return alert('Tick at least one session.');
+ if(!await ask(`${clear?'Restore the default for':'Change'} ${picks.length} session(s) from ${a} to ${b}?`))return;
+ snapshot();for(let d=a;d<=b;d=shift(d,1)){const o=edit(d).over||(edit(d).over={});picks.forEach(([id,v])=>clear?delete o[id]:o[id]={...v})}
+ save();date=a;page='Timetable';render()}
+
+function render(){$('#nav').innerHTML=Object.keys(PAGES).map(p=>`<button data-page="${p}" class="${p===page?'on':''}">${p}</button>`).join('');$('#app').innerHTML=PAGES[page]()}
+
+document.addEventListener('click',async e=>{const t=e.target.closest('button');if(!t||t.closest('dialog'))return;const q=t.dataset;
+ if(q.page){page=q.page;render()}
+ else if(q.set){const d=edit(q.d),k=q.set,v=isNaN(q.v)?q.v:+q.v;d[k]=d[k]===v?(typeof v==='number'?v-1:''):v;save();const y=scrollY;render();scrollTo(0,y)}
+ else if(q.step){date=clamp(shift(date,+q.step));render()}
+ else if(q.go){date=q.go;page='Timetable';render()}
+ else if(q.tick){const d=edit(date);d.done=d.done||{};d.done[q.tick]=!d.done[q.tick];save();render()}
+ else if(q.bin){if(await ask('Move this note to the bin? You can restore it.')){db.notes[q.bin].del=true;save();render()}}
+ else if(q.back){db.notes[q.back].del=false;save();render()}
+ else if(t.id==='add'){const n={t:$('#nt').value,b:$('#nb').value};if(n.t||n.b){db.notes.unshift(n);save();render()}}
+ else if(t.id==='apply')batch(false);
+ else if(t.id==='default')batch(true);
+ else if(t.id==='push')gist(true);
+ else if(t.id==='pull')gist(false);
+ else if(t.id==='wipe')wipe();
+ else if(t.id==='copy'){const g=read('rj_gid');if(g)navigator.clipboard.writeText(g).then(()=>say('Gist ID copied.'),()=>say('Press and hold the Gist ID box to copy.'))}
+ else if(t.id==='export')download();
+ else if(t.id==='reset'){if(await ask('Reset everything? Type RESET to confirm.','RESET')){download();snapshot();write('rj_auto','0');db={days:{},notes:[]};save();render()}}
+ else if(t.id==='undo'){const u=read(KEY+'_undo');if(!u)return alert('There is nothing to undo.');if(await ask('Go back to how things were before the last reset, restore or batch edit? Anything added since will be replaced.')){const now=JSON.stringify(db);write('rj_auto','0');db=JSON.parse(u);save();write(KEY+'_undo',now);render()}}
+});
+document.addEventListener('input',e=>{const t=e.target,q=t.dataset;
+ if(q.f){edit(date)[q.f]=t.type==='checkbox'?t.checked:t.value;save()}
+ else if(q.n){db.notes[q.n][q.k]=t.value;save()}});
+document.addEventListener('change',async e=>{const t=e.target;
+ if(t.id==='tok')write('rj_tok',t.value.trim());
+ if(t.id==='gid')write('rj_gid',t.value.trim());
+ if(t.id==='auto'){write('rj_auto',t.checked?'1':'0');say(t.checked?'Auto-sync is on.':'Auto-sync is off.');queueSync()}
+ if(t.id==='date'&&t.value){date=clamp(t.value);render()}
+ if(t.id==='file'&&t.files[0]){try{await replaceWith(JSON.parse(await t.files[0].text()))}catch(x){alert('Could not read that file.')}t.value=''}});
+addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
+load();render();
+</script>
+</body>
+</html>
