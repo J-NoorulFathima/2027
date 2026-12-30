@@ -236,5 +236,78 @@ document.addEventListener('change',async e=>{const t=e.target;
 addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
 load();render();
 </script>
+
+Text
+Rose journal new pages
+ · TXT
+<style>
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.cal button{min-height:64px;padding:3px;display:flex;flex-direction:column;align-items:stretch;gap:2px;overflow:hidden;border-radius:8px}
+.cal button.sel{border:2px solid var(--rose);background:var(--petal)}
+.cal .now b{background:var(--rose);color:var(--bg);border-radius:20px;align-self:center;min-width:24px}
+.cal small{font-size:10px;background:var(--petal);border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal .fin{text-decoration:line-through;opacity:.6}
+.flower{display:block;width:240px;max-width:100%;margin:auto}
+.goal{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:30px 8px 30px 8px;padding:10px;margin:8px 0;border-left:6px solid var(--rose)}
+.goal b{flex:1;min-width:0;overflow-wrap:anywhere}
+.sums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sums div{background:var(--card);border-radius:14px;padding:12px;border-bottom:4px solid var(--rose)}
+.sums b{display:block;font:600 22px Fraunces,serif;overflow-wrap:anywhere}
+.ledger{overflow-x:auto}.ledger table{width:100%;border-collapse:collapse;white-space:nowrap}
+.ledger td,.ledger th{padding:6px;text-align:right;border-bottom:1px dashed var(--petal)}
+</style>
+<script>
+(()=>{
+let sel=today();
+const list=(k,d)=>(db[k]||{})[d]||[];
+const own=(k,d)=>{db[k]=db[k]||{};return db[k][d]=db[k][d]||[]};
+const btn=(x,text,i='',cls='',label='')=>`<button class="${cls}" data-x="${x}" data-i="${i}" ${label?`aria-label="${label}"`:''}>${text}</button>`;
+const items=(k,d)=>list(k,d).map((g,i)=>`<div class="goal ${g.done?'done':''}">${btn('tick',g.done?'✓':'',i,'tick '+(g.done?'on':''),'Done')}<b>${g.time?t12(g.time)+' · ':''}${esc(g.t)}</b>${btn('del','✕',i,'','Delete')}</div>`).join('');
+ 
+function calendar(){const m=sel.slice(0,7),[y,mo]=m.split('-').map(Number);
+ const blanks='<span></span>'.repeat(at(m+'-01').getDay());
+ const cells=Array.from({length:new Date(y,mo,0).getDate()},(_,i)=>{const d=m+'-'+String(i+1).padStart(2,'0'),ts=list('cal',d);
+  return`<button data-x="day" data-i="${d}" aria-label="${d}, ${ts.length} tasks" class="${d===sel?'sel':''} ${d===today()?'now':''}"><b>${i+1}</b>${ts.slice(0,2).map(t=>`<small class="${t.done?'fin':''}">${esc(t.t)}</small>`).join('')}${ts.length>2?`<small>+${ts.length-2}</small>`:''}</button>`}).join('');
+ return`<div class="box"><div class="row" style="justify-content:space-between">${btn('prev','‹','','','Previous month')}<h2>${monthName(m)}</h2>${btn('next','›','','','Next month')}</div>
+ <div class="cal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(n=>`<b>${n}</b>`).join('')}${blanks}${cells}</div>${btn('now','Go to today')}</div>
+ <div class="box"><h2>${at(sel).toDateString()}</h2><div class="row"><input id="x-time" type="time" aria-label="Time (optional)"><input id="x-text" style="flex:1;min-width:0" placeholder="New task">${btn('addcal','Add task','','primary')}</div>${items('cal',sel)||'<p>No tasks yet. Add one above.</p>'}</div>`}
+ 
+function goals(){const gs=list('goals',date),n=gs.length||5,done=gs.filter(g=>g.done).length;
+ const petals=Array.from({length:n},(_,i)=>`<ellipse cx="100" cy="52" rx="${Math.min(34,170/n)}" ry="46" transform="rotate(${i*360/n} 100 100)" fill="${gs[i]&&gs[i].done?'var(--rose)':'var(--petal)'}" stroke="var(--bg)" stroke-width="3"/>`).join('');
+ return`${picker()}<h2 class="title">${gs.length&&done===gs.length?'In full bloom':'Grow your rose'}</h2><p class="sub">Each goal you finish colours a petal.</p>
+ <svg class="flower" viewBox="0 0 200 200" role="img" aria-label="${done} of ${gs.length} goals done">${petals}<circle cx="100" cy="100" r="30" fill="var(--card)"/><text x="100" y="108" text-anchor="middle" font-size="22" fill="var(--ink)">${done}/${gs.length}</text></svg>
+ <div class="row"><input id="x-text" style="flex:1;min-width:0" placeholder="Today's goal">${btn('addgoal','Add goal','','primary')}</div>${items('goals',date)}
+ ${btn('carry','Bring over unfinished goals from the day before')}`}
+ 
+const KINDS={earn:'Earned',spend:'Expense',invest:'Invested'};
+const money=n=>n.toLocaleString('en-IN',{style:'currency',currency:'INR'});
+const total=es=>{const s={earn:0,spend:0,invest:0};es.forEach(e=>s[e.k]+=Math.round(e.a*100));return{earn:s.earn/100,spend:s.spend/100,invest:s.invest/100,saved:(s.earn-s.spend-s.invest)/100}};
+const sums=(title,s)=>`<h2>${title}</h2><div class="sums">${[['Earned','earn'],['Expenses','spend'],['Invested','invest'],['Saved','saved']].map(([l,k])=>`<div>${l}<b>${money(s[k])}</b></div>`).join('')}</div>`;
+function income(){const all=db.money||{},m=date.slice(0,7),days=Object.keys(all).filter(d=>d.startsWith(m)&&all[d].length).sort();
+ return`${picker()}<div class="box"><h2>${at(date).toDateString()}</h2><div class="row"><select id="x-kind" aria-label="Type">${Object.entries(KINDS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select><input id="x-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Amount ₹"><input id="x-text" class="wide" placeholder="What was it for?">${btn('addmoney','Add entry','','primary')}</div>
+ ${list('money',date).map((e,i)=>`<div class="slot"><b>${KINDS[e.k]}: ${esc(e.n)}</b>${money(+e.a)}${btn('delm','✕',i,'','Delete')}</div>`).join('')}</div>
+ ${sums('This day',total(list('money',date)))}${sums(monthName(m),total(days.flatMap(d=>all[d])))}${sums('All time',total(Object.values(all).flat()))}
+ <div class="box ledger"><h2>Day by day</h2><table><tr><th>Date</th><th>Earned</th><th>Expenses</th><th>Invested</th><th>Saved</th></tr>${days.map(d=>{const s=total(all[d]);return`<tr><td>${d.slice(8)}</td><td>${money(s.earn)}</td><td>${money(s.spend)}</td><td>${money(s.invest)}</td><td>${money(s.saved)}</td></tr>`}).join('')}</table></div>`}
+ 
+Object.assign(PAGES,{Calendar:calendar,Goals:goals,Income:income});
+['Analytics','Streak','Notes','Backup','Reset'].forEach(k=>{const f=PAGES[k];delete PAGES[k];PAGES[k]=f});
+ 
+const redraw=()=>{const y=scrollY;render();scrollTo(0,y)};
+document.addEventListener('click',async e=>{const t=e.target.closest('button[data-x]');if(!t)return;
+ const{x,i}=t.dataset,k=page==='Calendar'?'cal':'goals',d=page==='Calendar'?sel:date,val=id=>($(id)?.value||'').trim();
+ if(x==='day')sel=i;
+ else if(x==='now')sel=today();
+ else if(x==='prev'||x==='next'){const[y,m]=sel.split('-').map(Number);sel=iso(new Date(y,m-1+(x==='next'?1:-1),1,12))}
+ else if(x==='addcal'||x==='addgoal'){const text=val('#x-text');if(!text)return;own(k,d).push({t:text,time:val('#x-time'),done:false});if(k==='cal')own(k,d).sort((a,b)=>a.time.localeCompare(b.time))}
+ else if(x==='tick'){const g=own(k,d)[i];g.done=!g.done}
+ else if(x==='del'){if(!await ask('Delete this?'))return;own(k,d).splice(i,1)}
+ else if(x==='carry'){const have=list('goals',date).map(g=>g.t);list('goals',shift(date,-1)).filter(g=>!g.done&&!have.includes(g.t)).forEach(g=>own('goals',date).push({...g}))}
+ else if(x==='addmoney'){const a=+val('#x-amt');if(!(a>0))return alert('Enter an amount above 0.');own('money',date).push({k:val('#x-kind'),a,n:val('#x-text')})}
+ else if(x==='delm'){if(!await ask('Delete this entry?'))return;own('money',date).splice(i,1)}
+ save();redraw()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&/^x-(text|amt)$/.test(e.target.id))$('[data-x^="add"]').click()});
+render();
+})();
+</script>
 </body>
 </html>
